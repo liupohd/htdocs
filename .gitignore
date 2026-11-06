@@ -1,0 +1,31 @@
+# MistLand Website / PHP
+# Secrets and environment-specific configuration.
+.env
+.env.*
+!.env.example
+*.local.php
+config.local.php
+db.local.php
+.htpasswd
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Local development / generated files.
+/.idea/
+/.vscode/
+/node_modules/
+/tmp/
+/cache/
+/logs/
+/storage/logs/
+/coverage/
+*.log
+*.bak
+*.sql.gz
+*.sql.zip
+.DS_Store
+Thumbs.db
+
+# Keep application PHP, public assets and database migrations versioned.
