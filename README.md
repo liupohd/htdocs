@@ -25,3 +25,6 @@ A rota `/api/mistland/manifest.php?platform=windows` (ou `android`, `ios`) respo
 **Primeira publicação:** versões de desenvolvimento `0.1.0`, conteúdo `0` e arquivos vazios. São dados de publicação iniciais, não significam que um patch foi baixado. Para liberar outra versão, publicar novo manifesto e os artefatos por HTTPS, com verificação de hash/assinatura e mecanismo de instalação antes de inserir arquivos.
 
 **Produção:** servir esta API via HTTPS; manter release-manifest confiável e sem dados secretos. O cliente rejeita HTTP fora de localhost; builds Shipping exigem HTTPS. Não executar código remoto recebido do site antigo. Ainda não há downloads nem atualizações de executável no C02.
+
+## C03 — Cadastro e login web persistente
+[C03 — API de contas](docs/MISTLAND_C03_ACCOUNTS.md): POST JSON em `/api/mistland/account.php?action=register|login` com PDO/MySQL, hashes de senha, rate-limit e sessão web transitória. SQL em `sql/migrations/002_accounts.sql`; credenciais em arquivo local Git-ignorado. Ainda não é login autorizado no Game/WorldServer.
