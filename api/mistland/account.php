@@ -68,9 +68,10 @@ if (is_file($localConfig)) {
         $config = $loaded;
     }
 }
-$dsn = (string)($config['dsn'] ?? getenv('MISTLAND_DB_DSN') ?: '');
-$user = (string)($config['user'] ?? getenv('MISTLAND_DB_USER') ?: '');
-$pass = (string)($config['password'] ?? getenv('MISTLAND_DB_PASSWORD') ?: '');
+// Dedicated account credentials: NEVER fall back to gameplay DB variables.
+$dsn = (string)($config['dsn'] ?? getenv('MISTLAND_AUTH_DB_DSN') ?: '');
+$user = (string)($config['user'] ?? getenv('MISTLAND_AUTH_DB_USER') ?: '');
+$pass = (string)($config['password'] ?? getenv('MISTLAND_AUTH_DB_PASSWORD') ?: '');
 if ($dsn === '' || $user === '' || !str_starts_with($dsn, 'mysql:')) {
     reply(503, ['ok' => false, 'code' => 'database_not_configured']);
 }
@@ -82,6 +83,14 @@ try {
         PDO::ATTR_EMULATE_PREPARES => false,
         PDO::ATTR_TIMEOUT => 5,
     ]);
+
+    // Fail closed if an old accounts.local.php or environment variable still
+    // points at the gameplay database. This prevents new credentials from
+    // silently being created in mistland instead of mistland_auth.
+    $selectedDatabase = $db->query('SELECT DATABASE()')->fetchColumn();
+    if ($selectedDatabase !== 'mistland_auth') {
+        reply(503, ['ok' => false, 'code' => 'auth_database_misconfigured']);
+    }
 
     // Atomic database-backed per-IP limit, including requests for nonexistent
     // users. No dependence on client headers such as X-Forwarded-For.

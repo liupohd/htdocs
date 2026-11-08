@@ -28,3 +28,6 @@ A rota `/api/mistland/manifest.php?platform=windows` (ou `android`, `ios`) respo
 
 ## C03 — Cadastro e login web persistente
 [C03 — API de contas](docs/MISTLAND_C03_ACCOUNTS.md): POST JSON em `/api/mistland/account.php?action=register|login` com PDO/MySQL, hashes de senha, rate-limit e sessão web transitória. SQL em `sql/migrations/002_accounts.sql`; credenciais em arquivo local Git-ignorado. Ainda não é login autorizado no Game/WorldServer.
+
+## C04 — Database própria para Login + Registro
+[C04 — banco `mistland_auth` separado do gameplay](docs/MISTLAND_C04_DATABASE_AUTH_SEPARADA.md): migração `002_accounts.sql`, DSN PHP e validação do banco selecionado atualizados. Login e Registro continuam na mesma base, independente das tabelas de personagens e itens. Se houve contas anteriores em `mistland`, fazer backup/migração controlada; Git não executa SQL local.

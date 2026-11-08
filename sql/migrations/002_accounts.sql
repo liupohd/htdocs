@@ -1,8 +1,10 @@
--- Site C03: real accounts and transient sessions. MySQL 8 / MariaDB.
--- Apply once to the desired database; never import a legacy destructive dump.
--- DB connection must select the same schema (dbname=mistland).
-CREATE DATABASE IF NOT EXISTS mistland CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE mistland;
+-- MistLand auth C04: dedicated login AND registration database.
+-- Both actions use mistland_auth; gameplay/roles/items use their own schema.
+-- Safe for fresh installs. Existing account data in mistland is NOT moved
+-- or deleted automatically; see docs/MISTLAND_C04_DATABASE_AUTH_SEPARADA.md.
+CREATE DATABASE IF NOT EXISTS mistland_auth
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE mistland_auth;
 
 CREATE TABLE IF NOT EXISTS mistland_account (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
