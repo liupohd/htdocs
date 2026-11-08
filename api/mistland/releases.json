@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "service": "mistland-updates",
+  "channel": "development",
+  "platforms": {
+    "windows": {
+      "latest_client_version": "0.1.0",
+      "minimum_client_version": "0.1.0",
+      "content_version": "0",
+      "files": []
+    },
+    "android": {
+      "latest_client_version": "0.1.0",
+      "minimum_client_version": "0.1.0",
+      "content_version": "0",
+      "files": []
+    },
+    "ios": {
+      "latest_client_version": "0.1.0",
+      "minimum_client_version": "0.1.0",
+      "content_version": "0",
+      "files": []
+    }
+  }
+}

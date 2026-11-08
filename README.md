@@ -16,3 +16,12 @@
 
 ## Estado deste checkpoint
 Repositorio web preparado; aplicacao e integracoes originais ainda nao foram migradas nem validadas.
+
+## C02 — API real de manifestos para o Boot do cliente Unreal
+A rota `/api/mistland/manifest.php?platform=windows` (ou `android`, `ios`) responde o manifesto `api/mistland/releases.json`, com tipo de plataforma, versões mínima/mais recente do aplicativo e conteúdo, e lista de arquivos. Retorna erro HTTP se o manifesto não existir/for inválido, em vez de simular sucesso.
+
+**Uso local:** copiar/puxar os arquivos para `C:\\xampp\\htdocs`, ligar Apache e abrir `http://127.0.0.1/api/mistland/manifest.php?platform=windows`. A resposta deve incluir `"service":"mistland-updates"` e `"files":[]`.
+
+**Primeira publicação:** versões de desenvolvimento `0.1.0`, conteúdo `0` e arquivos vazios. São dados de publicação iniciais, não significam que um patch foi baixado. Para liberar outra versão, publicar novo manifesto e os artefatos por HTTPS, com verificação de hash/assinatura e mecanismo de instalação antes de inserir arquivos.
+
+**Produção:** servir esta API via HTTPS; manter release-manifest confiável e sem dados secretos. O cliente rejeita HTTP fora de localhost; builds Shipping exigem HTTPS. Não executar código remoto recebido do site antigo. Ainda não há downloads nem atualizações de executável no C02.
