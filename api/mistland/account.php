@@ -54,7 +54,7 @@ if (!is_array($body)) {
 }
 
 $action = $_GET['action'] ?? '';
-if (!is_string($action) || !in_array($action, ['register', 'login'], true)) {
+if (!is_string($action) || !in_array($action, ['register', 'login', 'refresh', 'logout'], true)) {
     reply(404, ['ok' => false, 'code' => 'unknown_action']);
 }
 
@@ -112,6 +112,79 @@ try {
         reply(429, ['ok' => false, 'code' => 'too_many_attempts']);
     }
 
+    // Rotating 30-day credential. This is only a WEB identity session.
+    // No game character / world admission is granted by this endpoint.
+    if ($action === 'refresh' || $action === 'logout') {
+        $credential = $body['refresh_token'] ?? null;
+        if (!is_string($credential) ||
+            !preg_match('/\\A[a-f0-9]{64}\\z/D', $credential)) {
+            reply(401, ['ok' => false, 'code' => 'invalid_refresh']);
+        }
+        $credentialHash = hash('sha256', $credential);
+
+        if ($action === 'logout') {
+            $stmt = $db->prepare(
+                'DELETE FROM mistland_auth_refresh WHERE token_sha256 = ?'
+            );
+            $stmt->execute([$credentialHash]);
+            reply(200, ['ok' => true, 'code' => 'logged_out']);
+        }
+
+        $db->beginTransaction();
+        $stmt = $db->prepare(
+            'SELECT r.account_id, a.username, a.is_active
+             FROM mistland_auth_refresh r
+             INNER JOIN mistland_account a ON a.id = r.account_id
+             WHERE r.token_sha256 = ?
+               AND r.expires_at > UTC_TIMESTAMP()
+             FOR UPDATE'
+        );
+        $stmt->execute([$credentialHash]);
+        $existing = $stmt->fetch();
+        if (!$existing || (int)$existing['is_active'] !== 1) {
+            $db->rollBack();
+            reply(401, ['ok' => false, 'code' => 'invalid_refresh']);
+        }
+
+        // Delete the old credential under row lock and issue a replacement
+        // inside the same transaction. A stolen/replayed old token cannot
+        // be renewed after the first successful rotation.
+        $stmt = $db->prepare(
+            'DELETE FROM mistland_auth_refresh WHERE token_sha256 = ?'
+        );
+        $stmt->execute([$credentialHash]);
+        $nextRefreshToken = bin2hex(random_bytes(32));
+        $stmt = $db->prepare(
+            'INSERT INTO mistland_auth_refresh
+              (token_sha256, account_id, expires_at)
+             VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 DAY))'
+        );
+        $stmt->execute([hash('sha256', $nextRefreshToken), $existing['account_id']]);
+
+        $sessionToken = bin2hex(random_bytes(32));
+        $stmt = $db->prepare(
+            'INSERT INTO mistland_auth_session
+              (token_sha256, account_id, expires_at)
+             VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR))'
+        );
+        $stmt->execute([hash('sha256', $sessionToken), $existing['account_id']]);
+
+        $stmt = $db->prepare('DELETE FROM mistland_auth_rate WHERE key_sha256 = ?');
+        $stmt->execute([$limitKey]);
+        $db->commit();
+
+        reply(200, [
+            'ok' => true,
+            'code' => 'authenticated',
+            'username' => (string)$existing['username'],
+            'session_token' => $sessionToken,
+            'expires_in_seconds' => 3600,
+            'refresh_token' => $nextRefreshToken,
+            'refresh_expires_in_seconds' => 2592000,
+            'scope' => 'web-account',
+        ]);
+    }
+
     if ($action === 'register') {
         $username = $body['username'] ?? null;
         $email = $body['email'] ?? null;
@@ -147,6 +220,10 @@ try {
 
     $identifier = $body['identifier'] ?? null;
     $password = $body['password'] ?? null;
+    $remember = $body['remember'] ?? false;
+    if (!is_bool($remember)) {
+        reply(422, ['ok' => false, 'code' => 'invalid_fields']);
+    }
     if (!is_string($identifier) || !is_string($password)) {
         reply(422, ['ok' => false, 'code' => 'invalid_fields']);
     }
@@ -188,17 +265,33 @@ try {
     $stmt->execute([$tokenHash, $account['id']]);
     $stmt = $db->prepare('UPDATE mistland_account SET last_login_at = UTC_TIMESTAMP() WHERE id = ?');
     $stmt->execute([$account['id']]);
-    $stmt = $db->prepare('DELETE FROM mistland_auth_rate WHERE key_sha256 = ?');
-    $stmt->execute([$limitKey]);
-
-    reply(200, [
+    $reply = [
         'ok' => true,
         'code' => 'authenticated',
         'username' => (string)$account['username'],
         'session_token' => $token,
         'expires_in_seconds' => 3600,
         'scope' => 'web-account',
-    ]);
+    ];
+
+    // Only explicitly remembered accounts receive a long-lived refresh
+    // token. Passwords are never stored by the game client.
+    if ($remember) {
+        $refresh = bin2hex(random_bytes(32));
+        $stmt = $db->prepare(
+            'INSERT INTO mistland_auth_refresh
+                (token_sha256, account_id, expires_at)
+             VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 DAY))'
+        );
+        $stmt->execute([hash('sha256', $refresh), $account['id']]);
+        $reply['refresh_token'] = $refresh;
+        $reply['refresh_expires_in_seconds'] = 2592000;
+    }
+
+    $stmt = $db->prepare('DELETE FROM mistland_auth_rate WHERE key_sha256 = ?');
+    $stmt->execute([$limitKey]);
+
+    reply(200, $reply);
 } catch (Throwable $ex) {
     // Never print SQL DSNs, stack traces, hashes or request bodies to clients.
     error_log('MistLand accounts: database or application error (' . get_class($ex) . ')');

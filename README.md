@@ -31,3 +31,6 @@ A rota `/api/mistland/manifest.php?platform=windows` (ou `android`, `ios`) respo
 
 ## C04 — Database própria para Login + Registro
 [C04 — banco `mistland_auth` separado do gameplay](docs/MISTLAND_C04_DATABASE_AUTH_SEPARADA.md): migração `002_accounts.sql`, DSN PHP e validação do banco selecionado atualizados. Login e Registro continuam na mesma base, independente das tabelas de personagens e itens. Se houve contas anteriores em `mistland`, fazer backup/migração controlada; Git não executa SQL local.
+
+## C05 — Login automático com refresh por 30 dias
+[C05 — renovação de sessão e credencial rotativa](docs/MISTLAND_C05_AUTOLOGIN.md): o mesmo account.php aceita remember=true, refresh e logout; refresh é hash SHA-256 em nova tabela mistland_auth_refresh, rotacionado em transação. Migração incremental 003. Cliente deve proteger o token localmente, nunca a senha. Não concede acesso ao GameServer.
