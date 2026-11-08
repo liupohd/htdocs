@@ -92,6 +92,22 @@ try {
         reply(503, ['ok' => false, 'code' => 'auth_database_misconfigured']);
     }
 
+    // Refresh tokens have a separate incremental migration (003). Detect a
+    // missing table before a login creates any short-lived web session, and
+    // report a precise public error code rather than exposing SQL details.
+    $needsRefreshSchema = $action === 'refresh' || $action === 'logout' ||
+        ($action === 'login' && ($body['remember'] ?? false) === true);
+    if ($needsRefreshSchema) {
+        try {
+            $db->query('SELECT 1 FROM mistland_auth_refresh LIMIT 0');
+        } catch (PDOException $ex) {
+            if ((string)$ex->getCode() === '42S02') {
+                reply(503, ['ok' => false, 'code' => 'auth_migration_required']);
+            }
+            throw $ex;
+        }
+    }
+
     // Atomic database-backed per-IP limit, including requests for nonexistent
     // users. No dependence on client headers such as X-Forwarded-For.
     $limitKey = hash('sha256', $action . '|' . $remoteIp);
@@ -117,7 +133,7 @@ try {
     if ($action === 'refresh' || $action === 'logout') {
         $credential = $body['refresh_token'] ?? null;
         if (!is_string($credential) ||
-            !preg_match('/\\A[a-f0-9]{64}\\z/D', $credential)) {
+            !preg_match('/^[a-f0-9]{64}$/D', $credential)) {
             reply(401, ['ok' => false, 'code' => 'invalid_refresh']);
         }
         $credentialHash = hash('sha256', $credential);

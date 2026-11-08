@@ -25,3 +25,13 @@ A API original `api/mistland/account.php` continua sendo a mesma, usando somente
 O refresh dura até 30 dias desde o uso mais recente, renovado a cada uso. Use HTTPS com certificado válido em produção, monitore tentativas e limpeza de tokens expirados; a política anti-abuso do C03 continua valendo. Uma credencial roubada pode ser usada por um atacante enquanto válida — o Windows Credential Manager reduz o risco no PC local, mas não elimina outros riscos. Não copiar tokens ou senhas para logs.
 
 Migração SQL exige aplicação manual no seu MySQL local; o GitHub sozinho não aplica o banco. O código ainda requer compilação e validação no ambiente real.
+
+## C05 FIX — Diagnóstico para login com "Manter conectado"
+
+Quando `remember=true`, a tabela `mistland_auth_refresh` deve existir. Se faltar, o site devolve HTTP 503 com `{"ok":false,"code":"auth_migration_required"}`, sem expor SQL, e antes de criar uma nova sessão web. Para resolver: importar **somente `sql/migrations/003_auth_refresh.sql`** na instalação MySQL da máquina. Não apagar nenhuma tabela já existente.
+
+Corrigida também a expressão de validação de refresh tokens para `/^[a-f0-9]{64}$/D`. A versão anterior tinha barras duplicadas e poderia rejeitar credenciais geradas corretamente, causando falha no login automático. O contrato de credenciais e o prazo de 30 dias permanecem inalterados.
+
+Diagnóstico: no cliente Unreal, desmarcar `Manter conectado` e testar login. Se autenticar desmarcado e retornar 503 marcado, conferir primeiro a migração 003. Se falhar com ambos, conferir `accounts.local.php`, MySQL/Apache e o log PHP. Não executar `DROP` nem reinstalar o banco inteiro.
+
+Revisão estática e publicação GitHub não substituem o teste em XAMPP/Unreal local.
