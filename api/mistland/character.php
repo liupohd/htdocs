@@ -67,7 +67,9 @@ function dbSettings(string $file, string $prefix): array
     $user = (string)($loaded['user'] ?? getenv($prefix . '_USER') ?: '');
     $pass = (string)($loaded['password'] ?? getenv($prefix . '_PASSWORD') ?: '');
     if ($dsn === '' || $user === '' || !str_starts_with($dsn, 'mysql:')) {
-        characterReply(503, ['ok' => false, 'code' => 'database_not_configured']);
+        $code = $file === 'characters.local.php'
+            ? 'game_database_not_configured' : 'auth_database_not_configured';
+        characterReply(503, ['ok' => false, 'code' => $code]);
     }
     return [$dsn, $user, $pass];
 }
@@ -82,7 +84,9 @@ function openCharacterDatabase(array $connection, string $expected): PDO
     ]);
     // Reject silently connected authentication DB as a game DB or vice versa.
     if ($db->query('SELECT DATABASE()')->fetchColumn() !== $expected) {
-        characterReply(503, ['ok' => false, 'code' => 'database_misconfigured']);
+        characterReply(503, ['ok' => false, 'code' =>
+            $expected === 'mistland'
+                ? 'game_database_wrong_schema' : 'auth_database_wrong_schema']);
     }
     return $db;
 }
@@ -120,9 +124,31 @@ try {
     }
 
     // Scope: game DB only. Characters and their slots never live in auth DB.
-    $game = openCharacterDatabase(
-        dbSettings('characters.local.php', 'MISTLAND_GAME_DB'),
-        'mistland');
+    try {
+        $game = openCharacterDatabase(
+            dbSettings('characters.local.php', 'MISTLAND_GAME_DB'),
+            'mistland');
+    } catch (PDOException $ex) {
+        // Never expose DSN or MySQL error messages to the public client.
+        error_log('MistLand characters: game DB connection failed');
+        characterReply(503, ['ok' => false, 'code' => 'game_database_connection_failed']);
+    }
+
+    // Both actions require the gameplay migration. Distinguish its absence
+    // from missing credentials, rather than leaving all four free slots stuck
+    // behind a generic error.
+    try {
+        $game->query('SELECT account_id, vip_slots_unlocked
+                      FROM mistland_character_slots LIMIT 0');
+        $game->query('SELECT role_id, account_id, slot_index, name, level
+                      FROM mistland_character LIMIT 0');
+    } catch (PDOException $ex) {
+        if ((string)$ex->getCode() === '42S02' ||
+            (int)($ex->errorInfo[1] ?? 0) === 1146) {
+            characterReply(503, ['ok' => false, 'code' => 'character_migration_required']);
+        }
+        throw $ex;
+    }
 
     if ($action === 'list') {
         $caps = $game->prepare(

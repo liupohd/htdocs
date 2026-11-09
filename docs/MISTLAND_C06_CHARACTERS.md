@@ -34,3 +34,17 @@ O bearer nunca vai na URL. HTTP é permitido apenas em loopback durante o desenv
 `list/create` têm validação de sessão web no servidor e persistência real; contudo **não são uma autorização de entrada no WorldServer**. Até integrar `LoginServer` com a identidade web, o botão de entrar no mundo é visível **somente em build não-Shipping**, usando Manny para desenvolvimento. Em Shipping, ninguém entra no mundo por esse atalho.
 
 O banco `mistland` pode já conter os inventários atuais, que são preservados. O PHP não altera servidores C++, não executa SQL automaticamente e não publica credenciais.
+
+## C06 FIX — Criação de personagem visível após erro na lista
+
+O cliente mostrou a seleção com os quatro slots cinza após um 503: isto **não significa que os slots estão ocupados**, mas que o PHP não conseguiu consultar `mistland`. A API diferencia agora:
+
+- `game_database_not_configured`: criar/configurar `api/mistland/characters.local.php` com `dbname=mistland`;
+- `game_database_wrong_schema`: a conexão aponta para outro banco, como `mistland_auth`;
+- `game_database_connection_failed`: falha de conexão/autorização MySQL do banco `mistland`;
+- `character_migration_required`: importar `MistLand_Server/sql/migrations/002_characters.sql` no MySQL;
+- `auth_database_not_configured`/`auth_database_wrong_schema`: conferir `accounts.local.php` (identidade continua separada).
+
+A consulta prévia verifica os dois modelos de tabela **sem realizar alterações**; não executa `CREATE`, `DROP` ou seed de personagem. A criação continua validada pelo token web e pelas regras/índices do banco e pode ser tentada mesmo que uma listagem anterior tenha falhado, porque o banco é o responsável final por garantir que o slot esteja livre. Um 503 nunca pode ser tratado como criação bem-sucedida.
+
+Na tela do cliente há o botão de carregar novamente e os slots gratuitos podem abrir o formulário de criação; os VIP permanecem bloqueados pelo servidor. O arquivo SQL original não foi alterado nem executado remotamente.

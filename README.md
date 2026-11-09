@@ -40,3 +40,6 @@ Se o login com "Manter conectado" receber 503, a API informa `auth_migration_req
 
 ## C06 — API de personagens no banco do jogo
 [C06 — list/create com sessao web real](docs/MISTLAND_C06_CHARACTERS.md): valida token web no mistland_auth e grava personagens no mistland, 4 slots livres + 3 VIP sob controle de backend. Exige migration do MistLand_Server/sql/migrations/002_characters.sql e arquivo local characters.local.php. WorldServer não autorizado por token web.
+
+## C06 FIX — Diagnóstico específico da migração de personagens
+[Diagnóstico para criação/lista após erro 503](docs/MISTLAND_C06_CHARACTERS.md): distingue configuração do banco do jogo, schema errado, conexão e ausência de tabelas. A API não cria contas/personagens fictícios e mantém transações/limites VIP.
