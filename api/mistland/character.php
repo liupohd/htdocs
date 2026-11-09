@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * MistLand C06: game-character list/create gateway, separate auth/game DBs.
+ * MistLand C48: game-character list/create/select gateway, separate auth/game DBs.
  * This endpoint authenticates a web session before touching game characters.
  * NOT an authority for joining the Unreal WorldServer.
  */
@@ -45,7 +45,7 @@ if (!is_array($body)) {
     characterReply(400, ['ok' => false, 'code' => 'invalid_json']);
 }
 $action = $_GET['action'] ?? '';
-if (!is_string($action) || !in_array($action, ['list', 'create'], true)) {
+if (!is_string($action) || !in_array($action, ['list', 'create', 'select'], true)) {
     characterReply(404, ['ok' => false, 'code' => 'unknown_action']);
 }
 $token = $body['session_token'] ?? null;
@@ -175,6 +175,34 @@ try {
             'free_slots' => 4,
             'vip_slots_unlocked' => $unlockedVip,
             'characters' => $rows,
+        ]);
+    }
+
+    if ($action === 'select') {
+        // Revalidate account ownership at the moment of selection. A role_id
+        // sent by a client is NEVER sufficient to authorize inventory or world
+        // admission; the native LoginServer must independently authorize both.
+        $roleId = $body['role_id'] ?? null;
+        if (!is_string($roleId) ||
+            !preg_match('/^[1-9][0-9]{0,19}$/D', $roleId)) {
+            characterReply(422, ['ok' => false, 'code' => 'invalid_character']);
+        }
+        $stmt = $game->prepare(
+            'SELECT role_id, slot_index, name, class_id, body_type, level
+             FROM mistland_character
+             WHERE account_id = ? AND role_id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$accountId, $roleId]);
+        $character = $stmt->fetch();
+        if ($character === false) {
+            // Same response whether absent or owned by somebody else.
+            characterReply(404, ['ok' => false, 'code' => 'character_not_found']);
+        }
+        characterReply(200, [
+            'ok' => true,
+            'code' => 'selected',
+            'character' => characterPayload($character),
         ]);
     }
 
