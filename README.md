@@ -37,3 +37,6 @@ A rota `/api/mistland/manifest.php?platform=windows` (ou `android`, `ios`) respo
 
 ## C05 FIX — Mensagem específica para migration 003 ausente
 Se o login com "Manter conectado" receber 503, a API informa `auth_migration_required` quando falta `mistland_auth_refresh`; regex do refresh token corrigida. Execute `sql/migrations/003_auth_refresh.sql` apenas se a tabela ainda não existir.
+
+## C06 — API de personagens no banco do jogo
+[C06 — list/create com sessao web real](docs/MISTLAND_C06_CHARACTERS.md): valida token web no mistland_auth e grava personagens no mistland, 4 slots livres + 3 VIP sob controle de backend. Exige migration do MistLand_Server/sql/migrations/002_characters.sql e arquivo local characters.local.php. WorldServer não autorizado por token web.
